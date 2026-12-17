@@ -9,7 +9,9 @@ assert(folder && output?.endsWith('.html'), 'Expected a GLB folder and a new .ht
 const html = readFileSync('index.html', 'utf8');
 const managed = /    <!-- rwm-visuals -->[\s\S]*?<!-- \/rwm-visuals -->\r?\n/;
 assert(managed.test(html), 'Missing managed visual scripts');
-const game = html.replace(managed, '');
+const inline = path => 'data:' + (path.endsWith('.webp') ? 'image/webp' : 'model/gltf-binary') +
+  ';base64,' + readFileSync(path, 'base64');
+const game = html.replace(managed, '').replace(/\.\/assets\/checkpoint\/\w+\.webp/g, inline);
 const script = readFileSync('visuals/character-lighting.js', 'utf8');
 const start = 'window.__RWM_CHARS=';
 const data = game.match(/window\.__RWM_CHARS=\{\}; window\.rwmLooks=(\{[^<]+?\})/);
@@ -40,6 +42,8 @@ for (const id of stages) {
 if (process.argv.includes('--track')) {
   blocks += '<style id="rwm-run-meter">\n' + readFileSync('visuals/run-meter.css', 'utf8') + '\n</style>\n';
 }
+const gate = readFileSync('visuals/checkpoint.js','utf8').replace('./assets/checkpoint/gate.glb', inline);
+blocks += '<script>\n' + gate + '\n</script>\n<style>\n' + readFileSync('visuals/checkpoint.css','utf8') + '\n</style>\n';
 const preview = game.replace(data[0], () => start + JSON.stringify(looks))
   .replace('</body>', () => blocks + '  </body>');
 writeFileSync(output, preview, {flag:'wx'});

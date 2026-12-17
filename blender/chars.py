@@ -1,6 +1,7 @@
 # Run with Malek - all playable characters, stylized, built procedurally in Blender.
 # Usage: blender -b --factory-startup -P chars.py -- <out_dir> <mode> [chars|skins|id]
 # sheet = lineup, turn = three poses of one id, proof = fast preview, export = Draco GLBs.
+# talk malek = four transparent WebP frames for the checkpoint speech control.
 # render/quick retain the original neutral studio setup. No mode writes to index.html.
 # Blender Z-up, characters face -Y. Joint heights match the game rig (gc):
 #   pelvis .66, torso .72, head 1.22, shoulders (+-.27, 1.12), elbows .87, hips (+-.11, .62), knees .34
@@ -268,6 +269,8 @@ def face(ch, brow, ink):
     # One curved smiling mouth with a continuous row of teeth and a tongue.
     w = .129 if wide else .094 if ch['id']=='salma' else .115
     gape = .043 if ch['id']=='salma' else .073 if wide else .064
+    if MODE == 'talk':
+        w, gape = mouth_pose
     def lip(t):
         return 1.398 + .017*t*t + (.006*t if ch['id'] in ('malek','laila') else 0)
     def ribbon(name,color,f,g,offset,lim=1):
@@ -277,8 +280,9 @@ def face(ch, brow, ink):
             return (x,surf(x,z)-offset,z)
         patch(name,'head',M('matte',color),24,4,mesh)
     ribbon('smile',0x4a1120,lambda t:0,lambda t:gape,.004)
-    ribbon('teeth',0xfffbec,lambda t:.002,lambda t:.002+gape*.34,.006,.9)
-    ribbon('tongue',0xff5c61,lambda t:gape*(.72+.73*t*t),lambda t:gape*.98,.006,.58)
+    if gape > .02:
+        ribbon('teeth',0xfffbec,lambda t:.002,lambda t:.002+gape*.34,.006,.9)
+        ribbon('tongue',0xff5c61,lambda t:gape*(.72+.73*t*t),lambda t:gape*.98,.006,.58)
     for s in (-1,1):
         line('dimple',M('skin',0xac452f),[(s*(w-.012),lip(s)-.002),(s*w,lip(s)),(s*(w+.008),lip(s)-.006)],.004,[.1,.9,.12],.004)
     return surf
@@ -822,6 +826,44 @@ def export_char(ch, parts):
 sel = pick(ONLY)
 if not sel or (MODE == 'turn' and len(sel)!=1):
     raise ValueError('Provide a valid character id for a turnaround')
+
+if MODE == 'talk':
+    r = SC.render
+    r.engine = 'CYCLES'
+    SC.cycles.samples = 12
+    SC.cycles.use_denoising = True
+    r.resolution_x = r.resolution_y = 320
+    r.film_transparent = True
+    r.image_settings.file_format = 'WEBP'
+    r.image_settings.color_mode = 'RGBA'
+    r.image_settings.quality = 92
+    SC.view_settings.view_transform = 'AgX'
+    SC.view_settings.look = 'AgX - Punchy'
+    target = Vector((0,0,1.56))
+    for name, loc, watts, color in [('key',(-2,-3,3.5),530,0xffeddd),
+                                     ('fill',(3,-2,1.9),235,0xfff9ee),
+                                     ('rim',(1,2,3),700,0xaddaff)]:
+        light = bpy.data.lights.new(name,'AREA')
+        light.energy, light.color, light.size = watts, lin(color), 2.5
+        ob = bpy.data.objects.new(name,light)
+        SC.collection.objects.link(ob)
+        ob.location = loc
+        ob.rotation_euler = (target-ob.location).to_track_quat('-Z','Y').to_euler()
+    cam = bpy.data.objects.new('portrait',bpy.data.cameras.new('portrait'))
+    SC.collection.objects.link(cam)
+    SC.camera = cam
+    cam.location = (.2,-3,1.62)
+    cam.data.lens = 103
+    cam.rotation_euler = (target-cam.location).to_track_quat('-Z','Y').to_euler()
+    for label, mouth_pose in [('closed',(.108,.013)),('small',(.085,.042)),
+                              ('wide',(.118,.078)),('round',(.047,.08))]:
+        build(sel[0])
+        r.filepath = os.path.join(OUT,label+'.webp')
+        bpy.ops.render.render(write_still=True)
+        for part in PARTS:
+            bpy.data.objects.remove(part,do_unlink=True)
+        PARTS.clear()
+    sys.exit(0)
 
 if MODE == 'export':
     for ch in sel:
