@@ -6,6 +6,7 @@
 #   pelvis .66, torso .72, head 1.22, shoulders (+-.27, 1.12), elbows .87, hips (+-.11, .62), knees .34
 import bpy, bmesh, math, sys, os, random
 from mathutils import Vector, Euler
+from mathutils.bvhtree import BVHTree
 
 
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -736,9 +737,56 @@ def compact(parts, budget):
             rgba = tuple(inp['Base Color'].default_value)
             colors = ob.data.color_attributes.new(name='Color',type='BYTE_COLOR',domain='POINT')
             colors.data.foreach_set('color',rgba*len(ob.data.vertices))
-        family = 'plastic' if inp['Roughness'].default_value < .4 else 'matte'
-        ob.data.materials[0] = M(family,0xffffff,rough=.35 if family=='plastic' else .58,coat=0.)
+        family = mat.name.split('_')[0]
+        # Retain the response to highlights while sharing materials across colours.
+        if family == 'hair':
+            finish, rough = 'hair', .39
+        elif family == 'skin':
+            finish, rough = 'skin', .55
+        elif inp['Roughness'].default_value < .4:
+            finish, rough = 'plastic', .31
+        else:
+            finish, rough = 'matte', .68
+        ob.data.materials[0] = M(finish,0xffffff,rough=rough,coat=0.,sheen=0.,sss=0.)
         yield ob
+
+def bake_contact_shade(objects, joints_at):
+    """Pack contact shade into the alpha channel of opaque vertex colours."""
+    coords, faces = [], []
+    for obj in objects:
+        start = len(coords)
+        origin = Vector(joints_at[obj.name])
+        coords.extend(v.co + origin for v in obj.data.vertices)
+        faces.extend(tuple(start+i for i in face.vertices) for face in obj.data.polygons)
+    tree = BVHTree.FromPolygons(coords, faces)
+    # A fixed cosine-weighted hemisphere gives reproducible results. Only
+    # nearby geometry contributes so moving limbs don't carry a cast shadow.
+    directions = []
+    for i in range(32):
+        r = math.sqrt((i+.5)/32)
+        a = i * P * (3-math.sqrt(5))
+        directions.append(Vector((r*math.cos(a), r*math.sin(a), math.sqrt(1-r*r))))
+    up = Vector((0,0,1))
+    for obj in objects:
+        origin = Vector(joints_at[obj.name])
+        reach = .105 if obj.name in ('torso','head') else .056
+        mesh = obj.data
+        mesh.update()
+        attr = mesh.color_attributes['Color'].data
+        for v in mesh.vertices:
+            n = v.normal
+            if n.length < .5: continue
+            start = origin + v.co + n*.003
+            turn = up.rotation_difference(n)
+            occlusion = 0.
+            for d in directions:
+                dist = tree.ray_cast(start, turn @ d, reach)[3]
+                if dist is not None:
+                    occlusion += 1 - (dist/reach)**2
+            shade = max(.24, 1 - 1.12 * occlusion / len(directions))
+            # Keep the sRGB palette intact. Only one quantized value varies
+            # across each colour, and the GPU interpolates between vertices.
+            attr[v.index].color[3] = round(shade*15)/15
 
 def joints(gb):
     J = dict(body=(0, 0, .66), torso=(0, 0, .72), head=(0, 0, 1.22))
@@ -759,6 +807,7 @@ def export_char(ch, parts):
         m.data.transform(Matrix.Translation(-Vector(J[bone])))            # bone-local
         m.name = m.data.name = bone; merged.append(m)
         print('BONE', ch['id'], bone, len(m.data.polygons))
+    bake_contact_shade(merged, J)
     for o in bpy.data.objects: o.select_set(o in merged)
     path = os.path.join(OUT, ch['id'] + '.glb')
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True, export_apply=True,
