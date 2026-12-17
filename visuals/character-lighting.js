@@ -81,20 +81,39 @@
     };
   }
 
-  // On the web only the selected look is needed at startup. Keep the portable
-  // preview on the game's original inline GLB path.
+  // Browsers deny fetch() of sibling GLBs on file:// pages. A classic script
+  // can read the local pack without changing the browser's security settings.
+  // HTTP builds and self-contained previews never request this pack.
+  let localPack;
+  window.rwmLoadModel = async function(loader, path) {
+    if (location.protocol !== 'file:' || path.startsWith('data:')) {
+      return loader.loadAsync(path);
+    }
+    localPack ??= new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = './assets/local-models.js';
+      script.onload = () => resolve(window.rwmLocalModels);
+      script.onerror = () => reject(new Error('Missing assets/local-models.js'));
+      document.head.append(script);
+    });
+    const models = await localPack;
+    if (!models?.[path]) throw new Error('Missing local model ' + path);
+    const bytes = Uint8Array.from(atob(models[path]), c => c.charCodeAt(0));
+    return loader.parseAsync(bytes.buffer, '');
+  };
+
+  // On the web only the selected look is needed at startup.
   async function streamLooks(renderer, paths) {
     const { GLTFLoader, DRACOLoader } = renderer.mods;
     if (!GLTFLoader || !DRACOLoader) return;
     const decoder = new DRACOLoader();
-    decoder.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
     decoder.setWorkerLimit(2);
     const loader = new GLTFLoader().setDRACOLoader(decoder);
     const models = new Map(), loading = new Map(), visible = new Set();
     const joints = ['body','torso','head','armL','armR','foreL','foreR','legL','legR','shinL','shinR'];
     function load(id) {
       if (!Object.hasOwn(paths, id)) return;
-      if (!loading.has(id)) loading.set(id, loader.loadAsync(paths[id] + '.glb').then(({scene}) => {
+      if (!loading.has(id)) loading.set(id, window.rwmLoadModel(loader, paths[id] + '.glb').then(({scene}) => {
         const bones = new Map(joints.map(name => [name, scene.getObjectByName(name)]));
         if ([...bones.values()].some(bone => !bone)) throw Error('Incomplete character rig');
         for (const bone of bones.values()) {

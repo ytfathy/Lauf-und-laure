@@ -11,7 +11,15 @@ const managed = /    <!-- rwm-visuals -->[\s\S]*?<!-- \/rwm-visuals -->\r?\n/;
 assert(managed.test(html), 'Missing managed visual scripts');
 const inline = path => 'data:' + (path.endsWith('.webp') ? 'image/webp' : 'model/gltf-binary') +
   ';base64,' + readFileSync(path, 'base64');
-const game = html.replace(managed, '').replace(/\.\/assets\/checkpoint\/\w+\.webp/g, inline);
+// Keep the preview and small GitHub build usable without sibling files.
+const game = html.replace(managed, '')
+  .replace(/\.\/assets\/checkpoint\/\w+\.webp/g, inline)
+  .replace(/<script src="\.\/(vendor\/\w+\.js)"><\/script>/g,
+    (_, path) => '<script>' + readFileSync(path, 'utf8').replace(/<\/script/gi, '<\\/script') + '</script>')
+  .replace('<link rel="stylesheet" href="./vendor/baloo.css" />',
+    () => '<style>' + readFileSync('vendor/baloo.css','utf8') + '</style>')
+  .replace('</head>', () => '<script type="text/plain" id="third-party-notices">\n' +
+    readFileSync('vendor/NOTICES.txt','utf8') + '\n</script>\n  </head>');
 const script = readFileSync('visuals/character-lighting.js', 'utf8');
 const start = 'window.__RWM_CHARS=';
 const data = game.match(/window\.__RWM_CHARS=\{\}; window\.rwmLooks=(\{[^<]+?\})/);

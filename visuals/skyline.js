@@ -1,6 +1,6 @@
 // Original layered panorama artwork. Paint once per biome, in milliradians
 // relative to the horizon, so the skyline stays in frame on tall screens.
-window.rwmPaintSky = function(world, low) {
+window.rwmPaintSky = function(world, low, fog) {
   const night = world === 'festival', dusk = world === 'desert';
   const sea = world === 'alexandria';
   const sheet = document.createElement('canvas');
@@ -170,9 +170,15 @@ window.rwmPaintSky = function(world, low) {
       for(let j=y;j<0;j+=11)rect('#d1faff',x-w/2-2,j,w+4,2.2);
     }
   }
-  const haze=night?'#b94aac':dusk?'#ffad68':'#fff5c2';
-  rect(grad(0,-175,0,20,haze+'00',haze+'bc'),-1200,-175,2400,200);
+  // Carry the haze to the bottom edge. The menu camera can see below
+  // the horizon, where the raw bottoms of the painted towers used to show.
+  const haze='#'+fog.toString(16).padStart(6,'0');
+  rect(grad(0,-150,0,4,haze+'00',haze+'56',haze),-1200,-150,2400,210);
   c.globalCompositeOperation='destination-in';
   rect(grad(0,-540,0,-406,'transparent','#fff'),-1200,-540,2400,600);
+  const edges=grad(-1200,0,1200,0,'transparent','transparent');
+  edges.addColorStop(.08,'#fff');
+  edges.addColorStop(.92,'#fff');
+  rect(edges,-1200,-540,2400,600);
   return sheet;
 };

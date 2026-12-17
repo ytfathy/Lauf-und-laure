@@ -35,7 +35,7 @@
     const rgb=hex=>[hex>>16,(hex>>8)&255,hex&255].map(x=>x/255);
     const palettes=Object.fromEntries(Object.entries(biomes).map(([k,p])=>[k,p.map(rgb)]));
     const sections=new Map(), instances=new Map(), skies=new Map();
-    const makeSection=(world,phase,low)=>{
+    const makeSection=(world,phase,low,extension)=>{
       const night=world==='festival', dune=world==='desert', sea=world==='alexandria';
       const city=world==='modern', old=world==='ancient';
       const pos=[],colors=[],idx=[],fpos=[],fc=[],uv=[],fi=[];
@@ -133,9 +133,10 @@
           box(gold,x,12.05,14,7,2.58,2.4);
           box(0x0055d5,x,11.31,14,7.04,.71,2.46);
           box(cream,x,13.44,14,7.03,.21,2.51);
+          const side=extension?1:-1;
           for(let k=-2;k<=2;k++){
-            box(ink,x+k*1.35,12.41,12.77,1.15,1.31,.1);
-            box(0x41b1e4,x+k*1.35,12.64,12.7,.98,.6,.06);
+            box(ink,x+k*1.35,12.41,14+side*1.23,1.15,1.31,.1);
+            box(0x41b1e4,x+k*1.35,12.64,14+side*1.3,.98,.6,.06);
           }
         }
       }
@@ -275,6 +276,19 @@
           }
         }
       }
+      // The menu looks back beyond the last simulated track section.
+      // Continue its surface into the fog without adding gameplay nodes.
+      if(extension){
+        const sand=dune||old;
+        box(sand?0xe79d55:night?0x653782:0x848899,0,-.17,12,8.6,.24,24);
+        for(const side of [-1,1]){
+          box(sand?0xf6bc74:0xc4c5cf,side*6.2,.05,12,3.1,.3,24);
+          if(!sea||side>0)box(sand?0xd68647:0x847891,side*21,-.11,12,27,.2,24);
+        }
+        for(let z=.6;z<24;z+=1.5)for(const x of [-2.4,0,2.4]){
+          box(city?0x636678:0x94512c,x,-.03,z,2,.08,.35);
+        }
+      }
       // A dark flange and a polished edge follow each existing rail.
       for(const lane of [-2.4,0,2.4])for(const side of [-1,1]){
         const x=lane+side*.62;
@@ -332,14 +346,28 @@
       return {mesh,effects};
     };
 
-    function streets(env,s,low){
+    const backdrop = [-48,-72,-96].map((s,i)=>({s,phase:[1,3,2][i],extension:true}));
+    // The original reverse section has a bridge or arch directly over
+    // the menu camera. Omit just that group from this view.
+    let reverseSection;
+    const collect=R.collect;
+    R.collect=function(node){
+      if(reverseSection && node.parent===reverseSection && !node.mesh &&
+         node.x===0 && node.z===-12)return;
+      return collect.call(this,node);
+    };
+    function streets(env,s,low,menu,world){
       const active=new Set(), used=new Set();
-      for(const chunk of env.chunks){
-        if(chunk.s<s-42 || chunk.s>s+(low?84:118))continue;
-        const phase=((chunk.s/24)%4+4)%4;
-        const key=chunk.world+phase+low;
+      reverseSection=undefined;
+      for(const chunk of menu ? env.chunks.concat(backdrop) : env.chunks){
+        if(menu ? chunk.s>24 : chunk.s<s-42 || chunk.s>s+(low?84:118))continue;
+        const distant=!!chunk.extension;
+        const biome=distant?world:chunk.world;
+        if(menu && chunk.s===-24)reverseSection=chunk.node;
+        const phase=menu && chunk.s<0 ? chunk.phase??0 : ((chunk.s/24)%4+4)%4;
+        const key=biome+phase+(low||distant)+(distant?'back':'');
         used.add(key);
-        if(!sections.has(key))sections.set(key,makeSection(chunk.world,phase,low));
+        if(!sections.has(key))sections.set(key,makeSection(biome,phase,low||distant,distant));
         let mesh=instances.get(chunk);
         const batch=sections.get(key);
         if(!mesh || mesh.geometry!==batch.mesh){
@@ -364,9 +392,18 @@
       for(const key of new Set(blend?[world,next]:[world])){
         let m=skies.get(key);
         if(!m){
-          const map=new T.CanvasTexture(window.rwmPaintSky(key,low));
+          const map=new T.CanvasTexture(window.rwmPaintSky(key,low,biomes[key][1]));
           map.colorSpace=T.SRGBColorSpace;
-          m=new T.Mesh(new T.PlaneGeometry(504,126),new T.MeshBasicMaterial({
+          // Curve the panorama around the camera so wide, off-axis menu
+          // views never meet the edge of a flat backdrop.
+          const panorama=new T.PlaneGeometry(504,126,48,1);
+          const pos=panorama.attributes.position;
+          for(let i=0;i<pos.count;i++){
+            const angle=pos.getX(i)/202;
+            pos.setX(i,202*Math.sin(angle));
+            pos.setZ(i,202*(1-Math.cos(angle)));
+          }
+          m=new T.Mesh(panorama,new T.MeshBasicMaterial({
             map,fog:false,transparent:true,depthWrite:false,toneMapped:false
           }));
           m.userData.low=low;
@@ -414,11 +451,12 @@
         if(bloom)bloom.strength=.21+.21*this.env.night;
         const a=palettes[world],b=palettes[next];
         const mix=i=>a[i].map((x,j)=>x+(b[i][j]-x)*blend);
+        const menu=game.state==='menu' && camera.z<camera.tz;
         this.env={...this.env,skyTop:mix(0),fog:mix(1),light:mix(2),ambSky:mix(3),ambGround:mix(4),
-          fogNear:low?30:40,fogFar:low?93:121,sun:[0,0,0]};
+          fogNear:menu?14:low?30:40,fogFar:menu?77:low?93:121,sun:[0,0,0]};
         for(const node of env.horizons.values())node.visible=false;
         horizon(world,next,blend,s,low,camera.z<camera.tz);
-        streets(env,s,low);
+        streets(env,s,low,menu,world);
       }
       return render.call(this,scene,camera);
     };

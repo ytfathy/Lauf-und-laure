@@ -1,0 +1,8 @@
+# Generated development and review files
+node_modules/
+/build/
+/preview.html
+/blender/renders/
+/blender/*.blend*
+/docs/review/*.jpg
+/docs/review/*.gif

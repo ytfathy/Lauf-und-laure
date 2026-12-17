@@ -52,9 +52,8 @@
     function load() {
       requested = true;
       const draco = new R.mods.DRACOLoader();
-      draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
       const loader = new R.mods.GLTFLoader().setDRACOLoader(draco);
-      loader.loadAsync('./assets/checkpoint/gate.glb').then(({scene})=>{
+      window.rwmLoadModel(loader,'./assets/checkpoint/gate.glb').then(({scene})=>{
         scene.traverse(obj=>{
           if (!obj.isMesh) return;
           obj.castShadow = obj.receiveShadow = true;
