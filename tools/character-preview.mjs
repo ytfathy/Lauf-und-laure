@@ -1,5 +1,5 @@
 // Run from the checkout after exporting both 'chars' and 'skins' in Blender.
-// node tools/character-preview.mjs <folder-with-glbs> <new-preview.html>
+// node tools/character-preview.mjs <folder-with-glbs> <new-preview.html> [--locations]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { strict as assert } from 'node:assert';
@@ -27,7 +27,13 @@ for (const id of Object.keys(looks)) {
   }
   looks[id] = glb.toString('base64');
 }
+let blocks = '<script id="rwm-character-lighting">\n' + script + '\n</script>\n';
+if (process.argv.includes('--locations')) {
+  for (const id of ['skyline', 'locations']) {
+    blocks += '<script id="rwm-' + id + '">\n' + readFileSync('visuals/' + id + '.js', 'utf8') + '\n</script>\n';
+  }
+}
 const preview = game.replace(data[0], () => start + JSON.stringify(looks))
-  .replace('</body>', () => '<script id="rwm-character-lighting">\n' + script + '\n</script>\n  </body>');
+  .replace('</body>', () => blocks + '  </body>');
 writeFileSync(output, preview, {flag:'wx'});
 console.log('Generated', output, Buffer.byteLength(preview), 'bytes');
