@@ -25,15 +25,16 @@ def mat(name, hexc, rough=.6, metal=0., emit=0.):
 
 STONE = mat('stone', 0xe7bd76, .8)
 STONE_D = mat('stoneDark', 0xc28c47, .85)
-BLUE = mat('lapis', 0x1f5fd0, .35)
-GOLD = mat('gold', 0xffc21c, .3, metal=.9)
+BLUE = mat('lapis', 0x093bb4, .28, emit=.16)
+GOLD = mat('gold', 0xffb311, .28, metal=.4, emit=.26)
 GLOW = mat('glow', 0xffe45a, .4, emit=3.)
 GLOW_B = mat('glowBlue', 0x5cc2ff, .4, emit=2.5)
 
 PARTS = []
 def box(name, m, loc, size, bevel=.06):
     bpy.ops.mesh.primitive_cube_add(location=loc); o = bpy.context.active_object; o.name = name
-    o.scale = (size[0] / 2, size[1] / 2, size[2] / 2); bpy.ops.object.transform_apply(scale=True)
+    o.scale = (size[0] / 2, size[1] / 2, size[2] / 2)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     if bevel:
         md = o.modifiers.new('b', 'BEVEL'); md.width = bevel; md.segments = 2
     o.data.materials.append(m); PARTS.append(o); return o
@@ -60,13 +61,24 @@ for s in (-1, 1):
     cyl('lotus', GOLD, (x, 0, 6.25), .52, .82, .5, verts=20)          # bell capital
     box('abacus', STONE_D, (x, 0, 6.6), (1.3, 1.3, .2))
     # glowing blue light strip facing the runner
-    box('strip', GLOW_B, (x, -.56, 3.2), (.14, .06, 3.6), bevel=.02)
+    box('inlay', BLUE, (x, -.545, 3.38), (.66, .16, 3.7))
+    box('strip', GLOW_B, (x, -.65, 3.38), (.115, .06, 3.45), bevel=.02)
+    for z in (2.1,3.35,4.6):
+        gem = box('jewel', GOLD, (x, -.69, z), (.48,.105,.48), bevel=.046)
+        gem.rotation_euler.y = math.pi/4
+        core = box('core', GLOW, (x, -.753, z), (.25,.06,.25), bevel=.021)
+        core.rotation_euler.y = math.pi/4
 
 # ---- lintel with cavetto cornice ----
-box('lintel', STONE, (0, 0, 7.1), (11.6, 1.2, .9))
-box('cornice', STONE_D, (0, -.05, 7.75), (12.2, 1.45, .4))
-box('frieze', BLUE, (0, -.62, 7.1), (10.4, .06, .5), bevel=.02)
-text('label', GLOW, 'CHECKPOINT', (0, -.68, 7.08), .48, depth=.04)
+box('lintel', GOLD, (0, 0, 7.1), (11.6, 1.2, 1.32))
+box('cornice', BLUE, (0, -.05, 7.8), (12.2, 1.45, .32))
+box('frieze', BLUE, (0, -.62, 7.1), (11.2, .16, 1.03))
+text('label', GLOW, 'CHECKPOINT', (0, -.74, 7.08), .96, depth=.04)
+for s in (-1,1):
+    for i in range(3):
+        for j in (-1,1):
+            blade = box('chevron', GLOW_B, (s*(3.7+i*.63),-.765,7.1+.172*j),(.17,.09,.47),bevel=.026)
+            blade.rotation_euler.y = s*j*.61
 
 # ---- winged sun disc with the big question mark ----
 cyl('sun', GOLD, (0, -.1, 8.95), 1.15, 1.15, .3, verts=40, rot=(math.pi / 2, 0, 0))
@@ -78,7 +90,7 @@ for s in (-1, 1):
         wing.rotation_euler = (0, s * -.12, 0)
 
 # ---- ground line: glowing strip across all lanes so kids see where the question starts ----
-box('line', GLOW, (0, 0, .03), (9.0, .35, .06), bevel=.0)
+box('line', GLOW, (0, 0, .11), (8.2, .17, .025), bevel=.0)
 
 for o in PARTS:
     o.select_set(True)
@@ -94,7 +106,8 @@ print('FACES', len(gate.data.polygons))
 
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'checkpoint_gate.blend'))
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'checkpoint_gate.glb'), export_format='GLB',
-                          export_apply=True, export_yup=True, use_selection=False)
+                          export_apply=True, export_yup=True, use_selection=False,
+                          export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=7)
 
 if DO_RENDER:
     r = SC.render; r.engine = 'CYCLES'; SC.cycles.device = 'CPU'; SC.cycles.samples = 32; SC.cycles.use_denoising = True
