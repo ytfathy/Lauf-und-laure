@@ -357,7 +357,7 @@
       }
       for(const [k,g] of sections)if(!used.has(k)){g.mesh.dispose();g.effects.dispose();sections.delete(k);}
     }
-    function horizon(world,next,blend,s,low){
+    function horizon(world,next,blend,s,low,backward){
       for(const [key,m] of skies)if(m.userData.low!==low || (key!==world && (key!==next||!blend))){
         R.scene.remove(m);m.material.map.dispose();m.material.dispose();m.geometry.dispose();skies.delete(key);
       }
@@ -374,7 +374,8 @@
         }
         m.material.opacity=key===world?1:blend;
         m.renderOrder=key===world?-10:-9;
-        m.position.set(lowMotion.matches?0:2.2*Math.sin(s*.012),54.3,-s-202);
+        m.rotation.y=backward?Math.PI:0;
+        m.position.set(lowMotion.matches?0:2.2*Math.sin(s*.012),54.3,-s+(backward?202:-202));
         m.updateMatrixWorld();
       }
     }
@@ -416,7 +417,7 @@
         this.env={...this.env,skyTop:mix(0),fog:mix(1),light:mix(2),ambSky:mix(3),ambGround:mix(4),
           fogNear:low?30:40,fogFar:low?93:121,sun:[0,0,0]};
         for(const node of env.horizons.values())node.visible=false;
-        horizon(world,next,blend,s,low);
+        horizon(world,next,blend,s,low,camera.z<camera.tz);
         streets(env,s,low);
       }
       return render.call(this,scene,camera);

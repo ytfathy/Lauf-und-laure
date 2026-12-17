@@ -44,6 +44,7 @@ if (process.argv.includes('--track')) {
 }
 const gate = readFileSync('visuals/checkpoint.js','utf8').replace('./assets/checkpoint/gate.glb', inline);
 blocks += '<script>\n' + gate + '\n</script>\n<style>\n' + readFileSync('visuals/checkpoint.css','utf8') + '\n</style>\n';
+blocks += '<script>\n' + readFileSync('visuals/finish.js','utf8') + '\n</script>\n<style>\n' + readFileSync('visuals/finish.css','utf8') + '\n</style>\n';
 const preview = game.replace(data[0], () => start + JSON.stringify(looks))
   .replace('</body>', () => blocks + '  </body>');
 writeFileSync(output, preview, {flag:'wx'});
