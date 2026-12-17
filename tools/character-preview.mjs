@@ -6,10 +6,13 @@ import { strict as assert } from 'node:assert';
 
 const [, , folder, output] = process.argv;
 assert(folder && output?.endsWith('.html'), 'Expected a GLB folder and a new .html file');
-const game = readFileSync('index.html', 'utf8');
+const html = readFileSync('index.html', 'utf8');
+const managed = /    <!-- rwm-visuals -->[\s\S]*?<!-- \/rwm-visuals -->\r?\n/;
+assert(managed.test(html), 'Missing managed visual scripts');
+const game = html.replace(managed, '');
 const script = readFileSync('visuals/character-lighting.js', 'utf8');
 const start = 'window.__RWM_CHARS=';
-const data = game.match(/window\.__RWM_CHARS=(\{[^<]+?\})/);
+const data = game.match(/window\.__RWM_CHARS=\{\}; window\.rwmLooks=(\{[^<]+?\})/);
 assert(data && game.includes('id="rwm-world"') && game.includes('</body>'), 'Game hooks changed');
 const looks = JSON.parse(data[1]);
 const bones = ['armL','armR','body','foreL','foreR','head','legL','legR','shinL','shinR','torso'];

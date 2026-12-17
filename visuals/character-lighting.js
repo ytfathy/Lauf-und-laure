@@ -81,10 +81,74 @@
     };
   }
 
+  // On the web only the selected look is needed at startup. Keep the portable
+  // preview on the game's original inline GLB path.
+  async function streamLooks(renderer, paths) {
+    const { GLTFLoader, DRACOLoader } = renderer.mods;
+    if (!GLTFLoader || !DRACOLoader) return;
+    const decoder = new DRACOLoader();
+    decoder.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
+    decoder.setWorkerLimit(2);
+    const loader = new GLTFLoader().setDRACOLoader(decoder);
+    const models = new Map(), loading = new Map(), visible = new Set();
+    const joints = ['body','torso','head','armL','armR','foreL','foreR','legL','legR','shinL','shinR'];
+    function load(id) {
+      if (!Object.hasOwn(paths, id)) return;
+      if (!loading.has(id)) loading.set(id, loader.loadAsync(paths[id] + '.glb').then(({scene}) => {
+        const bones = new Map(joints.map(name => [name, scene.getObjectByName(name)]));
+        if ([...bones.values()].some(bone => !bone)) throw Error('Incomplete character rig');
+        for (const bone of bones.values()) {
+          bone.matrixAutoUpdate = false;
+          bone.visible = false;
+          bone.traverse(mesh => {
+            if (!mesh.isMesh) return;
+            mesh.castShadow = mesh.receiveShadow = true;
+            mesh.material.envMap = renderer.envMap;
+            mesh.material.envMapIntensity = .5;
+            lightMesh(mesh);
+          });
+          renderer.scene.add(bone);
+        }
+        models.set(id, bones);
+      }).catch(error => {
+        console.warn('[looks] Using built-in character', id, error);
+        models.set(id, null);
+      }));
+      return loading.get(id);
+    }
+    const thumb = renderer.thumbnail, begin = renderer.x3Begin, use = renderer.x3Use;
+    renderer.thumbnail = function(node, width, height, ...args) {
+      const id = node.children[0]?.x3?.c;
+      if (width === 128 && height === 128 && Object.hasOwn(paths, id)) return paths[id] + '.webp';
+      return thumb.call(this, node, width, height, ...args);
+    };
+    renderer.x3Begin = function() {
+      for (const bone of visible) bone.visible = false;
+      visible.clear();
+      begin.call(this);
+    };
+    renderer.x3Use = function(node) {
+      const {c:id, b:key} = node.x3;
+      if (!Object.hasOwn(paths, id) || models.get(id) === null) return use.call(this, node);
+      if (!models.has(id)) { load(id); return; }
+      const bone = models.get(id).get(key);
+      if (!bone) return use.call(this, node);
+      bone.matrix.fromArray(node.world);
+      bone.matrixWorldNeedsUpdate = bone.visible = true;
+      node.__x3 = bone;
+      visible.add(bone);
+    };
+    await load(window.__RWM?.save?.data?.selectedLook || 'malek');
+  }
+
   window.rwmWorldInit = function(renderer, ...args) {
     const use = renderer.x3Use;
     if (renderer.kind === 'three' && typeof use === 'function') {
       addFootShadow(renderer);
+      if (window.rwmLooks) {
+        return Promise.all([init.call(this, renderer, ...args), streamLooks(renderer, window.rwmLooks)])
+          .then(([result]) => result);
+      }
       renderer.x3Use = function(node) {
         const fresh = !node.__x3;
         use.call(this, node);
