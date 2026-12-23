@@ -1,0 +1,110 @@
+/* Retain Baloo and the existing navigation, with a common lapis/gold frame. */
+.menu .tile:not(.rwm-lp-tile), .menu .play {
+  border-color:#edfcff;
+  background-image:linear-gradient(165deg,#fff4,transparent 46%),
+    linear-gradient(#00a2ff,#1261e4 52%,#1636ab);
+  box-shadow:inset 0 3px 0 #fff6,0 4px 0 #0c2375,0 6px 0 2px #08194e,0 10px 15px #07163066;
+  text-shadow:0 2px 1px #052170;
+}
+.menu .tile:not(.rwm-lp-tile) svg {
+  color:#ffdd43;
+  filter:drop-shadow(0 2px #ab5407) drop-shadow(0 1px 3px #0d269b);
+}
+.menu .tile .badge{background:#ff334d;border:2px solid white}
+.menu .play {
+  width:min(285px,74%);
+  background-image:linear-gradient(167deg,#ffffff55,transparent 49%),
+    linear-gradient(#a4fb2b,#59d614 52%,#1faf20 53%,#0c9918);
+  border-color:#fffbd5;
+  box-shadow:inset 0 3px #ffffffa6,0 5px 0 #006522,0 7px 0 2px #08194e,0 9px 22px #0c205c77;
+  text-shadow:0 3px #116725;
+}
+.menu .tiles {gap:11px 8px}
+.menu .menu-world, .menu .profile-chip, .menu-top .chip{
+  background:linear-gradient(#174997,#0a1951);
+  border-color:#88deff;
+  box-shadow:0 3px #051438;
+}
+.menu .menu-world{margin-bottom:4px;color:#ffed99}
+.menu .tile:active,.menu .play:active{translate:0 3px}
+#root .panel,#root .sheet,#rwm-lp .panel{
+  border-color:#8ae4ff;
+  background:radial-gradient(ellipse at top,#2b6eda55,transparent 53%),
+    linear-gradient(#1346ac,#102b82 43%,#081649);
+  box-shadow:inset 0 2px 2px #e1fbff88,0 0 0 3px #071b5a,0 10px 30px #08133ccd;
+}
+#root .panel-head,#root .sheet .panel-head{
+  padding-block:12px;
+  border-bottom:1px solid #81caff47;
+}
+#root .panel-head .pill, #root .sheet .pill {color:#102557;text-shadow:0 1px #ffffbd}
+#root .sheet .thumb {background:linear-gradient(#72e3ff,#2883e5 65%,#1240a2);border-color:#9bebff}
+#root .thumb.active, #root .world.selected {border-color:#ffdf3c;box-shadow:0 0 14px #ffbe37bb}
+#root .card {
+  background:linear-gradient(165deg,#287ee0,#1149ab 55%,#101f6f);
+  border:2px solid #80d8ff;
+  box-shadow:inset 0 2px #ffffff3b,0 4px #061446;
+  padding:12px 9px;
+}
+#root .card .card-img {
+  object-fit:contain;
+  background:radial-gradient(ellipse,#73cffe77,transparent 69%);
+  filter:drop-shadow(0 5px 3px #06134666);
+}
+#root .card small {color:#e4f4ff}
+#root .tabs {gap:7px}
+#root .tabs button {font-size:14px}
+#root .stat {border:1px solid #4375c8;background:linear-gradient(#061648,#112977)}
+#root .stat small{color:#c1e4ff}
+#root .final-score {color:#ffda32;text-shadow:0 4px #a44400,0 6px #051646}
+#root .panel:has(.final-score) .panel-head::before,
+#root .panel:has(.final-score) .panel-head::after{
+  content:"";width:24px;height:24px;
+  background:linear-gradient(#fffabc,#ffda22 47%,#ff9703);
+  clip-path:polygon(50% 0,65% 32%,100% 39%,75% 65%,80% 100%,50% 82%,20% 100%,25% 65%,0 39%,35% 32%);
+}
+#root [data-tally] {
+  position:relative;color:transparent;text-shadow:none;-webkit-text-stroke-width:0;
+}
+#root .final-score[data-tally]{color:transparent;text-shadow:none}
+#root [data-tally]::after {
+  content:attr(data-tally);color:#ffdf39;
+  position:absolute;inset:0;text-align:center;
+  text-shadow:0 2px #7a4608;
+}
+#root .stat b[data-tally]::after {inset-inline-start:25px;color:#fff}
+.hud-stats .chip{position:relative}
+.coin-glint {
+  width:13px;height:16px;position:absolute;left:14px;top:15px;
+  background:linear-gradient(45deg,#ff9906,#fff566,#fff);
+  clip-path:polygon(50% 0,65% 38%,100% 50%,65% 62%,50% 100%,35% 62%,0 50%,35% 38%);
+  pointer-events:none;
+}
+@media(prefers-reduced-motion:no-preference){
+  .rwm-fast .hud::before {
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:repeating-conic-gradient(from 20deg at 50% 41%,#fff9 0deg .28deg,transparent .5deg 11deg);
+    mask-image:radial-gradient(ellipse at 50% 44%,transparent 53%,#0009 81%);
+    animation:run-streak .48s ease-out infinite;
+  }
+  @keyframes run-streak {from{opacity:0;scale:.9}35%{opacity:.83}to{opacity:0;scale:1.15}}
+}
+@media(max-height:710px) and (orientation:portrait){
+  .menu .menu-main .logo {scale:.81;translate:0 -12px}
+  .menu .tiles{gap:8px 6px}
+  .menu .tile{min-height:46px;font-size:12px}
+  .menu .tile svg{width:20px;height:20px}
+  .menu .play{min-height:51px!important;font-size:23px!important}
+  .menu .menu-main{gap:7px}
+}
+@media(orientation:landscape) and (max-height:480px){
+  .menu .menu-main .logo{scale:.84;transform-origin:left center;margin-bottom:0}
+  .menu .tiles{gap:8px}
+  .menu .tile{min-height:42px}
+  .menu .menu-main{gap:7px}
+}
+[dir=rtl] .panel, [dir=rtl] .sheet {text-align:start}
+[dir=rtl] .chip b, [dir=rtl] .final-score {unicode-bidi:isolate;direction:ltr}
+@media(prefers-reduced-motion:reduce){
+  #root .play,#root .panel,#root .sheet,#root .logo,.rwm-cp .panel{animation:none!important}
+}
